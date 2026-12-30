@@ -35,6 +35,7 @@ test("sirve la página y publica el estado inicial de la ronda", async () => {
   const page = await fetch(baseUrl);
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Turno Libre/);
+  assert.equal((await fetch(`${baseUrl}/server.js`)).status, 404);
 
   const response = await fetch(`${baseUrl}/api/status`);
   const status = await response.json();

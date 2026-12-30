@@ -7,7 +7,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const SLOT_LIMIT = 8;
 const BOT_COUNT = 20;
 const BOT_WAVE_MS = 35_000;
-const PUBLIC_DIR = path.join(__dirname, "public");
+const PUBLIC_DIR = __dirname;
 const PROVINCES = [
   "Azuay",
   "Bolívar",
@@ -190,6 +190,10 @@ function createServer({ botsEnabled = true } = {}) {
     }
     if (request.method === "GET" && !url.pathname.startsWith("/api/")) {
       const requestedPath = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
+      if (!["index.html", "styles.css", "app.js"].includes(requestedPath)) {
+        response.writeHead(404).end("Not found");
+        return;
+      }
       const filePath = path.resolve(PUBLIC_DIR, requestedPath);
       if (!filePath.startsWith(`${PUBLIC_DIR}${path.sep}`)) {
         response.writeHead(403).end("Forbidden");
