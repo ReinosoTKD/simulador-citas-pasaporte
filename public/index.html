@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f6f3">
+    <title>Turno Libre — Simulador de citas</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Turno Libre, inicio">
+        <span class="brand-mark" aria-hidden="true">TL</span>
+        <span>turno<span class="brand-light">libre</span></span>
+      </a>
+      <div class="topbar-actions">
+        <button id="reset-round" class="reset-button" type="button">Reiniciar ronda</button>
+        <span class="demo-label"><span class="live-dot"></span> SIMULADOR DE PRUEBA</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="intro">
+        <p class="eyebrow">SERVICIO DE DOCUMENTOS · REPÚBLICA DE EJEMPLO</p>
+        <h1>Tu próximo viaje<br>empieza <em>con un turno.</em></h1>
+        <p class="intro-copy">Solicita una cita para tu pasaporte ficticio. Hay pocos turnos y muchos participantes en línea.</p>
+        <div class="notice">
+          <span class="notice-icon" aria-hidden="true">i</span>
+          <p><strong>Entorno de práctica.</strong> Este sitio es ficticio. Usa solo datos de prueba; nunca ingreses información personal real.</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-head">
+            <div>
+              <p class="eyebrow">DISPONIBILIDAD DE ESTA RONDA</p>
+              <p class="stat-number"><span id="available-count">—</span><span class="stat-total"> / <span id="capacity-count">—</span></span></p>
+            </div>
+            <span class="status-pill"><span class="live-dot"></span> EN CURSO</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Turnos reservados" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+            <span id="progress-fill"></span>
+          </div>
+          <div class="stat-foot"><span>Turnos disponibles</span><span id="reserved-label">Cargando...</span></div>
+        </div>
+        <div class="feed-card">
+          <div class="feed-title"><span>ACTIVIDAD RECIENTE</span><span class="feed-live">● EN VIVO</span></div>
+          <ul id="activity-list" aria-live="polite"><li class="empty-feed">Conectando con la ronda…</li></ul>
+        </div>
+      </section>
+
+      <section class="booking-card" aria-labelledby="form-title">
+        <div class="card-heading">
+          <div class="step-badge">01</div>
+          <div>
+            <p class="eyebrow">RESERVA DE CITA</p>
+            <h2 id="form-title">Solicita tu turno</h2>
+          </div>
+        </div>
+        <p class="form-intro">Completa tus datos ficticios para entrar a la carrera por un cupo.</p>
+        <form id="booking-form">
+          <label for="full-name">Nombres y apellidos <span>*</span></label>
+          <input id="full-name" name="fullName" autocomplete="off" placeholder="Ej. Ada Ejemplo" required minlength="3" maxlength="70">
+
+          <label for="document">Documento de prueba <span>*</span></label>
+          <input id="document" name="document" autocomplete="off" placeholder="TEST-A123" required pattern="TEST-[A-Za-z0-9]{4,10}" aria-describedby="document-hint">
+          <small id="document-hint">Formato obligatorio: TEST- seguido de letras o números.</small>
+
+          <label for="province">Provincia <span>*</span></label>
+          <div class="select-wrap">
+            <select id="province" name="province" required>
+              <option value="" selected disabled>Selecciona tu provincia</option>
+              <option>Azuay</option><option>Bolívar</option><option>Cañar</option><option>Carchi</option>
+              <option>Chimborazo</option><option>Cotopaxi</option><option>El Oro</option><option>Esmeraldas</option>
+              <option>Galápagos</option><option>Guayas</option><option>Imbabura</option><option>Loja</option>
+              <option>Los Ríos</option><option>Manabí</option><option>Morona Santiago</option><option>Napo</option>
+              <option>Orellana</option><option>Pastaza</option><option>Pichincha</option><option>Santa Elena</option>
+              <option>Santo Domingo de los Tsáchilas</option><option>Sucumbíos</option><option>Tungurahua</option>
+              <option>Zamora Chinchipe</option>
+            </select>
+          </div>
+
+          <button id="submit-button" type="submit">
+            <span>Solicitar cita</span><span aria-hidden="true">→</span>
+          </button>
+          <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+        <div class="card-bottom"><span aria-hidden="true">⌁</span> Cada documento de prueba puede reservar un solo turno por ronda.</div>
+      </section>
+    </main>
+
+    <footer><span>REPÚBLICA DE EJEMPLO</span><span>Un juego de práctica. Ningún dato se almacena en disco.</span></footer>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

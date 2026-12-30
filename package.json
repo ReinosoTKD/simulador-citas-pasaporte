@@ -1,0 +1,13 @@
+{
+  "name": "simulador-citas-pasaporte",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Juego local de reservas ficticias contra bots simulados",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
