@@ -3,16 +3,13 @@ const submitButton = document.querySelector("#submit-button");
 const message = document.querySelector("#form-message");
 const activityList = document.querySelector("#activity-list");
 const provinceList = [...document.querySelector("#province").options].map((option) => option.value).filter(Boolean);
-const staticMode = location.hostname.endsWith(".github.io");
 const slotLimit = 8;
 const botCount = 20;
-let currentRound = null;
 let completed = false;
-let browserRound;
+let round;
 
-function createBrowserRound() {
+function createRound() {
   return {
-    id: Math.random().toString(36).slice(2, 10),
     reservations: [],
     documents: new Set(),
     activity: [],
@@ -20,109 +17,74 @@ function createBrowserRound() {
   };
 }
 
-function addBrowserActivity(participant, result) {
-  browserRound.activity.push({ participant, result, time: new Date().toISOString() });
-  if (browserRound.activity.length > 60) browserRound.activity.shift();
+function addActivity(participant, result) {
+  round.activity.push({ participant, result, time: new Date().toISOString() });
+  if (round.activity.length > 60) round.activity.shift();
 }
 
-function browserStatus() {
-  return {
-    roundId: browserRound.id,
-    capacity: slotLimit,
-    reserved: browserRound.reservations.length,
-    available: slotLimit - browserRound.reservations.length,
-    reservations: browserRound.reservations,
-    activity: browserRound.activity.slice(-12).reverse()
-  };
-}
-
-function makeBrowserReservation(data, participant) {
-  if (browserRound.documents.has(data.document)) {
-    return { status: 409, body: { error: "Este documento ya tiene una reserva en esta ronda." } };
+function reserve(documentId, province, participant) {
+  if (round.documents.has(documentId)) {
+    addActivity(participant, "Documento repetido");
+    return { error: "Este documento ya tiene una reserva en esta ronda." };
   }
-  if (browserRound.reservations.length >= slotLimit) {
-    addBrowserActivity(participant, "Sin cupos");
-    return { status: 409, body: { error: "La ronda ya no tiene cupos disponibles." } };
+  if (round.reservations.length >= slotLimit) {
+    addActivity(participant, "Sin cupos");
+    return { error: "La ronda ya no tiene cupos disponibles." };
   }
 
-  browserRound.documents.add(data.document);
+  round.documents.add(documentId);
   const ticket = `TL-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-  browserRound.reservations.push({
-    ticket,
-    participant,
-    time: new Date().toISOString()
-  });
-  addBrowserActivity(participant, "Cita confirmada");
-  return {
-    status: 201,
-    body: {
-      message: "¡Cita confirmada! Guarda tu código de prueba.",
-      ticket,
-      province: data.province
-    }
-  };
+  round.reservations.push({ participant, ticket, time: new Date().toISOString() });
+  addActivity(participant, "Cita confirmada");
+  return { ticket, province };
 }
 
-function scheduleBrowserBots() {
+function scheduleBots() {
   for (let index = 1; index <= botCount; index += 1) {
     const delay = 1_500 + Math.floor(Math.random() * 33_500);
-    browserRound.timers.push(setTimeout(() => {
+    round.timers.push(setTimeout(() => {
       const participant = `Bot ${String(index).padStart(2, "0")}`;
-      if (browserRound.reservations.length >= slotLimit) {
-        addBrowserActivity(participant, "Llegó tarde");
+      if (round.reservations.length >= slotLimit) {
+        addActivity(participant, "Llegó tarde");
       } else {
-        makeBrowserReservation({
-          document: `TEST-BOT${String(index).padStart(2, "0")}`,
-          province: provinceList[index % provinceList.length]
-        }, participant);
+        reserve(
+          `TEST-BOT${String(index).padStart(2, "0")}`,
+          provinceList[index % provinceList.length],
+          participant
+        );
       }
     }, delay));
   }
 }
 
-function resetBrowserRound() {
-  if (browserRound) browserRound.timers.forEach(clearTimeout);
-  browserRound = createBrowserRound();
-  addBrowserActivity("Sistema", "Nueva ronda");
-  scheduleBrowserBots();
-  return browserStatus();
-}
+function renderStatus() {
+  const reserved = round.reservations.length;
+  const available = slotLimit - reserved;
+  document.querySelector("#available-count").textContent = available;
+  document.querySelector("#capacity-count").textContent = slotLimit;
+  document.querySelector("#reserved-label").textContent = `${reserved} ${reserved === 1 ? "reservado" : "reservados"}`;
 
-function apiFetch(url, options = {}) {
-  if (!staticMode) return fetch(url, options);
-
-  let result;
-  if (url.endsWith("/api/status") && options.method !== "POST") {
-    result = { status: 200, body: browserStatus() };
-  } else if (url.endsWith("/api/reset") && options.method === "POST") {
-    result = { status: 200, body: resetBrowserRound() };
-  } else if (url.endsWith("/api/reservations") && options.method === "POST") {
-    result = makeBrowserReservation(JSON.parse(options.body), "Participante");
-  } else {
-    result = { status: 404, body: { error: "Ruta no encontrada." } };
-  }
-  return Promise.resolve({
-    ok: result.status >= 200 && result.status < 300,
-    status: result.status,
-    json: async () => result.body
-  });
-}
-
-function renderStatus(status) {
-  currentRound = status.roundId;
-  document.querySelector("#available-count").textContent = status.available;
-  document.querySelector("#capacity-count").textContent = status.capacity;
-  document.querySelector("#reserved-label").textContent = `${status.reserved} ${status.reserved === 1 ? "reservado" : "reservados"}`;
   const progress = document.querySelector("#progress-fill");
-  progress.style.width = `${status.reserved / status.capacity * 100}%`;
-  progress.parentElement.setAttribute("aria-valuemax", status.capacity);
-  progress.parentElement.setAttribute("aria-valuenow", status.reserved);
+  progress.style.width = `${reserved / slotLimit * 100}%`;
+  progress.parentElement.setAttribute("aria-valuemax", slotLimit);
+  progress.parentElement.setAttribute("aria-valuenow", reserved);
 
-  if (status.activity.length === 0) {
+  if (available === 0) {
+    submitButton.disabled = true;
+    submitButton.querySelector("span").textContent = "Ronda completa";
+  } else if (completed) {
+    submitButton.disabled = true;
+    submitButton.querySelector("span").textContent = "Turno confirmado";
+  } else {
+    submitButton.disabled = false;
+    submitButton.querySelector("span").textContent = "Solicitar cita";
+  }
+
+  if (round.activity.length === 0) {
     activityList.innerHTML = '<li class="empty-feed">Aún no hay actividad. ¡Puedes ser el primero!</li>';
     return;
   }
-  activityList.innerHTML = status.activity.map((item) => {
+  activityList.innerHTML = round.activity.slice(-12).reverse().map((item) => {
     const resultClass = item.result === "Cita confirmada" ? "success" : "";
     const time = new Date(item.time).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     return `<li><span>${escapeHtml(item.participant)} <span class="feed-result ${resultClass}">${escapeHtml(item.result)}</span></span><time>${time}</time></li>`;
@@ -135,35 +97,19 @@ function escapeHtml(value) {
   })[character]);
 }
 
-async function refreshStatus() {
-  try {
-    const response = await apiFetch("/api/status", { cache: "no-store" });
-    if (!response.ok) throw new Error("No se pudo consultar la ronda.");
-    const status = await response.json();
-    if (currentRound && currentRound !== status.roundId) {
-      completed = false;
-      submitButton.disabled = false;
-      submitButton.querySelector("span").textContent = "Solicitar cita";
-      message.className = "form-message";
-      message.textContent = "Comenzó una nueva ronda. Puedes volver a participar.";
-    }
-    renderStatus(status);
-    if (status.available === 0) {
-      submitButton.disabled = true;
-      submitButton.querySelector("span").textContent = "Ronda completa";
-    } else if (!completed) {
-      submitButton.disabled = false;
-      submitButton.querySelector("span").textContent = "Solicitar cita";
-    }
-  } catch {
-    message.className = "form-message";
-    message.textContent = "No hay conexión con el simulador. Comprueba que el servidor siga activo.";
-  }
+function startRound() {
+  if (round) round.timers.forEach(clearTimeout);
+  round = createRound();
+  completed = false;
+  addActivity("Sistema", "Nueva ronda");
+  scheduleBots();
+  renderStatus();
 }
 
-form.addEventListener("submit", async (event) => {
+form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!form.reportValidity() || completed) return;
+
   const fullName = form.elements.fullName.value.trim();
   const documentId = form.elements.document.value.trim().toUpperCase();
   const province = form.elements.province.value;
@@ -183,51 +129,25 @@ form.addEventListener("submit", async (event) => {
     return;
   }
 
-  submitButton.disabled = true;
-  submitButton.querySelector("span").textContent = "Enviando…";
-  message.className = "form-message";
-  message.textContent = "";
-  try {
-    const response = await apiFetch("/api/reservations", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ fullName, document: documentId, province })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudo completar la reserva.");
+  const result = reserve(documentId, province, "Participante");
+  if (result.error) {
+    message.className = "form-message";
+    message.textContent = result.error;
+  } else {
     completed = true;
     message.className = "form-message success";
-    message.textContent = `${result.message} Código: ${result.ticket}. Provincia: ${result.province}.`;
-    submitButton.querySelector("span").textContent = "Turno confirmado";
+    message.textContent = `¡Cita confirmada! Guarda tu código de prueba. Código: ${result.ticket}. Provincia: ${result.province}.`;
     form.reset();
-    await refreshStatus();
-  } catch (error) {
-    message.className = "form-message";
-    message.textContent = error.message;
-    submitButton.disabled = false;
-    submitButton.querySelector("span").textContent = "Intentar de nuevo";
-    await refreshStatus();
   }
+  renderStatus();
 });
 
-document.querySelector("#reset-round").addEventListener("click", async () => {
-  try {
-    const response = await apiFetch("/api/reset", { method: "POST" });
-    if (!response.ok) throw new Error("No se pudo reiniciar la ronda.");
-    const status = await response.json();
-    completed = false;
-    form.reset();
-    message.className = "form-message";
-    message.textContent = "";
-    submitButton.disabled = false;
-    submitButton.querySelector("span").textContent = "Solicitar cita";
-    renderStatus(status);
-  } catch (error) {
-    message.className = "form-message";
-    message.textContent = error.message;
-  }
+document.querySelector("#reset-round").addEventListener("click", () => {
+  form.reset();
+  message.className = "form-message";
+  message.textContent = "";
+  startRound();
 });
 
-if (staticMode) resetBrowserRound();
-refreshStatus();
-setInterval(refreshStatus, 1200);
+startRound();
+setInterval(renderStatus, 1200);
